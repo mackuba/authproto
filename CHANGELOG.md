@@ -1,4 +1,4 @@
-## Unreleased
+## [0.3.0.beta6] – 2026-11-23
 
 - added `prompt:` option to `Client#authorize`
 - fixed SQLite storage breaking on production with servers that use forking to create new workers
