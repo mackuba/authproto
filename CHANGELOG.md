@@ -1,6 +1,10 @@
 ## Unreleased
 
-- renamed `StoredNonce` to `Nonce`
+- removed `StoredNonce` – nonce values are now stored as plain strings
+- changed storage interface & implementations to:
+  - only use string values
+  - accept nil passed as the value to `#set` and delete the entry in this case
+  - duplicate the saved value if needed so that it isn't stored by reference
 
 ## [0.3.0.beta6] – 2026-11-23
 

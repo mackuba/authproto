@@ -2,7 +2,6 @@ module AuthProto
   module DPoP
     class NonceManager
       @ttl: Integer
-      @serializer: Serialization::Nonce
 
       class NonceError < AuthProto::Error
       end
@@ -16,6 +15,7 @@ module AuthProto
       def validate_session_id: (String session_id) -> void
       def normalize_url: ((String | URI::HTTPS) url) -> String
       def validate_inputs: (String nonce, (String | URI::HTTPS) url) -> void
+      def valid_nonce?: (untyped nonce) -> bool
       def validate_url: ((String | URI::HTTPS) url) -> void
     end
   end

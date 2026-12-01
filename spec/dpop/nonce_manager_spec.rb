@@ -52,6 +52,27 @@ describe AuthProto::DPoP::NonceManager do
     target.to_s.should == "#{url}/token?query=value"
   end
 
+  it "should store the nonce string directly and keep the cached value separate from caller mutations" do
+    key = AuthProto::Storage::KeyBuilder.nonce_key(session_id, url)
+    original = +nonce
+    nonce_manager.update(session_id: session_id, nonce: original, url: url)
+    original.replace('changed')
+
+    AuthProto.storage.get(key).should == nonce
+    nonce_manager.get(url: url, session_id: session_id).replace('changed')
+    nonce_manager.get(url: url, session_id: session_id).should == nonce
+  end
+
+  it "should ignore legacy JSON entries and replace them when a new nonce arrives" do
+    key = AuthProto::Storage::KeyBuilder.nonce_key(session_id, url)
+    legacy = '{"version":1,"type":"StoredNonce","data":{"value":"old","origin":"https://example.com"}}'
+    AuthProto.storage.set(key, legacy, ttl: ttl)
+
+    nonce_manager.get(url: url, session_id: session_id).should be_nil
+    nonce_manager.update(session_id: session_id, nonce: nonce, url: url)
+    nonce_manager.get(url: url, session_id: session_id).should == nonce
+  end
+
   describe "#update" do
     ['has space', "has\ttab", "has\nnewline", 'has"quote', 'has\\slash',
      "\x7F", 'é', 'nonce'.encode('UTF-16LE'), 123, ['one', 'two'], "\xFF"].each do |value|

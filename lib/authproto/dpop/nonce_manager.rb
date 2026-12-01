@@ -4,10 +4,8 @@ require 'uri'
 
 require_relative '../configuration'
 require_relative '../errors'
-require_relative '../serialization/nonce'
 require_relative '../storage/key_builder'
 require_relative '../validated_uri'
-require_relative 'nonce'
 
 module AuthProto
   module DPoP
@@ -31,11 +29,9 @@ module AuthProto
       # Creates a nonce manager using the global storage backend.
       #
       # @param ttl [Integer, nil] nonce lifetime in seconds; `nil` uses {Configuration#dpop_nonce_lifetime}
-      # @raise [ArgumentError] if the master encryption key is not valid Base64
       #
       def initialize(ttl: nil)
         @ttl = ttl || AuthProto.configuration.dpop_nonce_lifetime
-        @serializer = Serialization::Nonce.new
       end
 
       # Stores a nonce for the session and URL's origin, replacing any previous value.
@@ -52,10 +48,8 @@ module AuthProto
         validate_inputs(nonce, url)
         origin = normalize_url(url)
 
-        serialized_nonce = @serializer.serialize(Nonce.new(nonce, origin))
-
         key = Storage::KeyBuilder.nonce_key(session_id, origin)
-        success = AuthProto.storage.set(key, serialized_nonce, ttl: @ttl)
+        success = AuthProto.storage.set(key, nonce, ttl: @ttl)
 
         if !success
           raise NonceError, "Failed to store nonce"
@@ -66,8 +60,8 @@ module AuthProto
       #
       # @param session_id [String] nonempty OAuth session identifier
       # @param url [String, URI::HTTPS] HTTPS URL whose origin owns the nonce
-      # @return [String, nil] stored nonce, or `nil` when missing/expired according to storage TTL
-      # @raise [NonceError] if the session ID or URL is invalid, or serialized data cannot be read
+      # @return [String, nil] stored nonce, or `nil` when missing, expired, or invalid
+      # @raise [NonceError] if the session ID or URL is invalid
       # @raise [Storage::StorageError] if storage retrieval fails
       #
       def get(url:, session_id:)
@@ -76,15 +70,8 @@ module AuthProto
         origin = normalize_url(url)
         key = Storage::KeyBuilder.nonce_key(session_id, origin)
 
-        serialized_nonce = AuthProto.storage.get(key)
-        return nil unless serialized_nonce
-
-        begin
-          nonce = @serializer.deserialize(serialized_nonce)
-          nonce.value
-        rescue Serialization::Error => e
-          raise NonceError, "Failed to deserialize nonce: #{e.message}"
-        end
+        nonce = AuthProto.storage.get(key)
+        nonce if valid_nonce?(nonce)
       end
 
       # Removes the stored nonce for a session and URL's origin.
@@ -125,9 +112,13 @@ module AuthProto
       def validate_inputs(nonce, url)
         raise NonceError, "nonce must not be empty" if nonce.to_s == ''
         raise NonceError, "Invalid DPoP nonce" unless nonce.is_a?(String)
-        raise NonceError, "Invalid characters in the DPoP nonce" unless nonce.ascii_only? && nonce =~ NONCE_REGEXP
+        raise NonceError, "Invalid characters in the DPoP nonce" unless valid_nonce?(nonce)
 
         validate_url(url)
+      end
+
+      def valid_nonce?(nonce)
+        nonce.is_a?(String) && nonce.ascii_only? && NONCE_REGEXP.match?(nonce)
       end
 
       def validate_url(url)
