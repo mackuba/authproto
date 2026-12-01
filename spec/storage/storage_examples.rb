@@ -42,6 +42,17 @@ shared_examples "a storage implementation" do
       storage.get(key).should == 'original'
     end
 
+    it "should isolate the stored string from changes to inputs and read results" do
+      key = 'atproto:test:mutation'
+      input = +'original'
+      storage.set(key, input)
+      input.replace('changed')
+
+      result = storage.get(key)
+      result.replace('changed again') unless result.frozen?
+      storage.get(key).should == 'original'
+    end
+
     it "should return nil for missing keys" do
       storage.get("atproto:test:missing").should be_nil
     end

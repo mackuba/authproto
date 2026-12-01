@@ -27,7 +27,7 @@ module AuthProto
     class Interface
 
       # Stores a string, optionally with an expiry, or deletes the key when given nil.
-      # Implementations must validate keys, values and TTLs.
+      # Implementations must validate keys, values and TTLs. Strings are stored by value.
       #
       # @param key [String] nonempty key beginning with `atproto:`
       # @param value [String, nil] string to store, including empty strings, or nil to delete the key

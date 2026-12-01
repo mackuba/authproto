@@ -47,7 +47,7 @@ module AuthProto
         end
 
         @monitor.synchronize do
-          @data[key] = value
+          @data[key] = value.dup
 
           if ttl
             set_expiration(key, ttl)
@@ -62,7 +62,7 @@ module AuthProto
       # Retrieves an unexpired value from Memory storage.
       #
       # @param key [String] nonempty key beginning with `atproto:`
-      # @return [String, nil] stored value, or `nil` if missing/expired
+      # @return [String, nil] copy of the stored value, or `nil` if missing/expired
       # @raise [StorageError] if the key is invalid
       #
       def get(key)
@@ -71,7 +71,7 @@ module AuthProto
         @monitor.synchronize do
           return nil if expired?(key)
 
-          @data[key]
+          @data[key]&.dup
         end
       end
 
