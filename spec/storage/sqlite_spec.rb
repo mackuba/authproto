@@ -174,7 +174,7 @@ describe AuthProto::Storage::SQLite do
           threads = 10.times.map do |index|
             Thread.new do
               start.pop
-              storage.set("atproto:child:#{index}", index)
+              storage.set("atproto:child:#{index}", index.to_s)
             end
           end
 
@@ -223,7 +223,7 @@ describe AuthProto::Storage::SQLite do
       storage.instance_variable_get(:@database).should equal(parent_database)
       parent_database.should_not be_closed
 
-      0.upto(9) { |i| storage.get("atproto:child:#{i}").should == i }
+      0.upto(9) { |i| storage.get("atproto:child:#{i}").should == i.to_s }
 
       storage.with_lock('atproto:fork-lock') { storage.set('atproto:after-fork', 'value') }
       storage.get('atproto:after-fork').should == 'value'

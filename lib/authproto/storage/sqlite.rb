@@ -62,16 +62,22 @@ module AuthProto
       # Stores a value in SQLite storage.
       #
       # @param key [String] nonempty key beginning with `atproto:`
-      # @param value [String, Numeric, nil] SQLite-compatible scalar value; strings are used for serialized OAuth data
+      # @param value [String, nil] value to store, or `nil` to delete the key
       # @param ttl [Integer, nil] positive expiry in seconds, or `nil` for no new expiry
       #
-      # @return [true] if the write succeeds
-      # @raise [StorageError] if key or TTL validation fails
+      # @return [true] if the write or deletion succeeds
+      # @raise [StorageError] if key, value, or TTL validation fails
       # @raise [SQLiteError] if the backend operation fails
       #
       def set(key, value, ttl: nil)
         validate_key(key)
         validate_ttl(ttl)
+        validate_value(value)
+
+        if value.nil?
+          delete(key)
+          return true
+        end
 
         expires_at = ttl && (current_time + ttl)
 
@@ -92,7 +98,7 @@ module AuthProto
       # Retrieves an unexpired value from SQLite storage.
       #
       # @param key [String] nonempty key beginning with `atproto:`
-      # @return [String, Numeric, nil] stored value, or `nil` if missing/expired
+      # @return [String, nil] stored value, or `nil` if missing/expired
       # @raise [StorageError] if the key is invalid
       # @raise [SQLiteError] if the backend operation fails
       #
@@ -110,7 +116,7 @@ module AuthProto
         )
 
         if row
-          row.first
+          row.first&.to_s
         else
           delete_expired_value(key, now)
           nil
@@ -271,7 +277,7 @@ module AuthProto
         @database.execute_batch(<<~SQL)
           CREATE TABLE IF NOT EXISTS atproto_storage (
             key TEXT PRIMARY KEY NOT NULL,
-            value,
+            value TEXT,
             expires_at REAL
           );
 

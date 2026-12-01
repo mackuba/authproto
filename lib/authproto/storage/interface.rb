@@ -26,13 +26,13 @@ module AuthProto
 
     class Interface
 
-      # Stores a value, optionally with an expiry.
-      # Implementations must validate keys and TTLs. Accepted value types depend on the backend.
+      # Stores a string, optionally with an expiry, or deletes the key when given nil.
+      # Implementations must validate keys, values and TTLs.
       #
       # @param key [String] nonempty key beginning with `atproto:`
-      # @param value [Object] backend-compatible value to store
+      # @param value [String, nil] string to store, including empty strings, or nil to delete the key
       # @param ttl [Integer, nil] positive lifetime in seconds, or `nil` for no expiry
-      # @return [Boolean] whether the write succeeded
+      # @return [Boolean] whether the operation succeeded, including deletion of an absent key
       # @raise [StorageError] if validation or storage fails
       # @raise [NotImplementedError] unless overridden by a storage adapter
       #
@@ -43,7 +43,7 @@ module AuthProto
       # Reads an unexpired value.
       #
       # @param key [String] nonempty key beginning with `atproto:`
-      # @return [Object, nil] stored value, or `nil` if missing/expired
+      # @return [String, nil] stored value, or `nil` if missing/expired
       # @raise [StorageError] if validation or storage fails
       # @raise [NotImplementedError] unless overridden by a storage adapter
       #
@@ -114,6 +114,16 @@ module AuthProto
         raise StorageError, "Key must be a string" unless key.is_a?(String)
         raise StorageError, "Key cannot be empty" if key.empty?
         raise StorageError, "Invalid key format" unless key.start_with?("atproto:")
+      end
+
+      # Validates that a storage value is a string or nil.
+      #
+      # @param value [Object] value to validate
+      # @return [void]
+      # @raise [StorageError] if the value is invalid
+      #
+      def validate_value(value)
+        raise StorageError, "Value must be a string or nil" unless value.nil? || value.is_a?(String)
       end
 
       # Validates that a TTL is `nil` or a positive integer.

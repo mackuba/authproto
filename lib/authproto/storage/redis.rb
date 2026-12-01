@@ -36,16 +36,22 @@ module AuthProto
       # Stores a value in Redis storage.
       #
       # @param key [String] nonempty key beginning with `atproto:`
-      # @param value [#to_s, nil] value converted to Redis string data; `nil` is stored as an empty string
+      # @param value [String, nil] value to store, or `nil` to delete the key
       # @param ttl [Integer, nil] positive expiry in seconds, or `nil` for no new expiry
       #
-      # @return [true] if the write succeeds
-      # @raise [StorageError] if key or TTL validation fails
+      # @return [true] if the write or deletion succeeds
+      # @raise [StorageError] if key, value, or TTL validation fails
       # @raise [RedisError] if the backend operation fails
       #
       def set(key, value, ttl: nil)
         validate_key(key)
         validate_ttl(ttl)
+        validate_value(value)
+
+        if value.nil?
+          delete(key)
+          return true
+        end
 
         @redis_client.set(key, value, ex: ttl)
         true
@@ -56,15 +62,14 @@ module AuthProto
       # Retrieves an unexpired value from Redis storage.
       #
       # @param key [String] nonempty key beginning with `atproto:`
-      # @return [String, nil] stored value, or `nil` if missing/expired; empty Redis strings also return `nil`
+      # @return [String, nil] stored value, or `nil` if missing/expired
       # @raise [StorageError] if the key is invalid
       # @raise [RedisError] if the backend operation fails
       #
       def get(key)
         validate_key(key)
 
-        value = @redis_client.get(key)
-        value.nil? || value == "" ? nil : value
+        @redis_client.get(key)
       rescue ::Redis::BaseError => e
         raise RedisError, "Failed to get value: #{e.message}"
       end

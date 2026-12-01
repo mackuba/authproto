@@ -12,9 +12,34 @@ shared_examples "a storage implementation" do
       storage.get("atproto:test:key").should == "value"
     end
 
-    it "should handle nil values" do
-      storage.set("atproto:test:nil", nil)
-      storage.get("atproto:test:nil").should be_nil
+    it "should delete an existing key when setting nil and succeed if the key is already absent" do
+      key = 'atproto:test:nil'
+      storage.set(key, 'present')
+
+      storage.set(key, nil, ttl: 30).should be true
+      storage.get(key).should be_nil
+      storage.exists?(key).should be false
+
+      storage.set(key, nil).should be true
+      storage.exists?(key).should be false
+    end
+
+    it "should preserve empty strings and binary strings" do
+      key = 'atproto:test:string'
+      ['', "\0abc\xff".b].each do |value|
+        storage.set(key, value)
+        storage.get(key).b.should == value.b
+      end
+    end
+
+    it "should reject non-string values without replacing a stored value" do
+      key = 'atproto:test:value'
+      storage.set(key, 'original')
+      [123, false, :symbol, [], {}].each do |value|
+        expect { storage.set(key, value) }.to raise_error(AuthProto::Storage::StorageError, /string or nil/)
+      end
+
+      storage.get(key).should == 'original'
     end
 
     it "should return nil for missing keys" do

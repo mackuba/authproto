@@ -2,8 +2,8 @@ module AuthProto
   module Storage
     class Memory < Interface
       def initialize: () -> void
-      def set: (String key, untyped value, ?ttl: Integer?) -> true
-      def get: (String key) -> untyped
+      def set: (String key, String? value, ?ttl: Integer?) -> true
+      def get: (String key) -> String?
       def delete: (String key) -> true
       def exists?: (String key) -> bool
       def cleanup_expired_records: () -> void

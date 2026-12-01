@@ -31,14 +31,20 @@ module AuthProto
       # Stores a value in Memory storage.
       #
       # @param key [String] nonempty key beginning with `atproto:`
-      # @param value [Object] value retained by reference
+      # @param value [String, nil] value to store, or `nil` to delete the key
       # @param ttl [Integer, nil] positive expiry in seconds, or `nil` to clear any expiry
-      # @return [true] if the write succeeds
-      # @raise [StorageError] if key or TTL validation fails
+      # @return [true] if the write or deletion succeeds
+      # @raise [StorageError] if key, value, or TTL validation fails
       #
       def set(key, value, ttl: nil)
         validate_key(key)
         validate_ttl(ttl)
+        validate_value(value)
+
+        if value.nil?
+          delete(key)
+          return true
+        end
 
         @monitor.synchronize do
           @data[key] = value
@@ -56,7 +62,7 @@ module AuthProto
       # Retrieves an unexpired value from Memory storage.
       #
       # @param key [String] nonempty key beginning with `atproto:`
-      # @return [Object, nil] stored value, or `nil` if missing/expired
+      # @return [String, nil] stored value, or `nil` if missing/expired
       # @raise [StorageError] if the key is invalid
       #
       def get(key)

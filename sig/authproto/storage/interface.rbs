@@ -6,8 +6,8 @@ module AuthProto
     end
 
     class Interface
-      def set: (String key, untyped value, ?ttl: Integer?) -> bool
-      def get: (String key) -> untyped
+      def set: (String key, String? value, ?ttl: Integer?) -> bool
+      def get: (String key) -> String?
       def delete: (String key) -> bool
       def exists?: (String key) -> bool
       def cleanup_expired_records: () -> void
@@ -15,6 +15,7 @@ module AuthProto
 
       # Protected in Ruby; RBS exposes protected methods as public.
       def validate_key: (String key) -> void
+      def validate_value: (untyped value) -> void
       def validate_ttl: (Integer? ttl) -> void
     end
   end
