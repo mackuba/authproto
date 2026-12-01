@@ -4,10 +4,10 @@ require 'uri'
 
 require_relative '../configuration'
 require_relative '../errors'
-require_relative '../serialization/stored_nonce'
+require_relative '../serialization/nonce'
 require_relative '../storage/key_builder'
 require_relative '../validated_uri'
-require_relative 'stored_nonce'
+require_relative 'nonce'
 
 module AuthProto
   module DPoP
@@ -35,7 +35,7 @@ module AuthProto
       #
       def initialize(ttl: nil)
         @ttl = ttl || AuthProto.configuration.dpop_nonce_lifetime
-        @serializer = Serialization::StoredNonce.new
+        @serializer = Serialization::Nonce.new
       end
 
       # Stores a nonce for the session and URL's origin, replacing any previous value.
@@ -52,13 +52,14 @@ module AuthProto
         validate_inputs(nonce, url)
         origin = normalize_url(url)
 
-        stored_nonce = StoredNonce.new(nonce, origin)
-        serialized = @serializer.serialize(stored_nonce)
+        serialized_nonce = @serializer.serialize(Nonce.new(nonce, origin))
 
         key = Storage::KeyBuilder.nonce_key(session_id, origin)
-        return if AuthProto.storage.set(key, serialized, ttl: @ttl)
+        success = AuthProto.storage.set(key, serialized_nonce, ttl: @ttl)
 
-        raise NonceError, "Failed to store nonce"
+        if !success
+          raise NonceError, "Failed to store nonce"
+        end
       end
 
       # Retrieves the current nonce for a session and URL's origin.
@@ -75,12 +76,12 @@ module AuthProto
         origin = normalize_url(url)
         key = Storage::KeyBuilder.nonce_key(session_id, origin)
 
-        stored = AuthProto.storage.get(key)
-        return nil unless stored
+        serialized_nonce = AuthProto.storage.get(key)
+        return nil unless serialized_nonce
 
         begin
-          stored_nonce = @serializer.deserialize(stored)
-          stored_nonce.value
+          nonce = @serializer.deserialize(serialized_nonce)
+          nonce.value
         rescue Serialization::Error => e
           raise NonceError, "Failed to deserialize nonce: #{e.message}"
         end

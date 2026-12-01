@@ -2,7 +2,7 @@ module AuthProto
   module DPoP
     class NonceManager
       @ttl: Integer
-      @serializer: Serialization::StoredNonce
+      @serializer: Serialization::Nonce
 
       class NonceError < AuthProto::Error
       end

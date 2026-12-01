@@ -1,6 +1,6 @@
 module AuthProto
   module DPoP
-    class StoredNonce
+    class Nonce
       attr_reader value: String
       attr_reader origin: String
       attr_reader timestamp: Integer | Time

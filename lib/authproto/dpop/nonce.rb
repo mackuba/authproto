@@ -9,7 +9,7 @@ module AuthProto
     # Represents a stored nonce with its server origin.
     #
 
-    class StoredNonce
+    class Nonce
 
       # Nonce value received from the server.
       # @return [String]

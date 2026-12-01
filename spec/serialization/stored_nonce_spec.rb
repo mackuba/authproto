@@ -1,15 +1,13 @@
 # frozen_string_literal: true
 
-require 'authproto/serialization/stored_nonce'
+require 'authproto/serialization/nonce'
 
-describe AuthProto::Serialization::StoredNonce do
+describe AuthProto::Serialization::Nonce do
   let(:stored_nonce) do
-    AuthProto::DPoP::StoredNonce.new(
-      "test_nonce",
-      "https://example.com"
-    )
+    AuthProto::DPoP::Nonce.new("test_nonce", "https://example.com")
   end
-  let(:serializer) { AuthProto::Serialization::StoredNonce.new }
+
+  let(:serializer) { AuthProto::Serialization::Nonce.new }
 
   it "should roundtrip a stored nonce object" do
     serialized = serializer.serialize(stored_nonce)

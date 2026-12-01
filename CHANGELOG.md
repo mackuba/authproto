@@ -1,3 +1,7 @@
+## Unreleased
+
+- renamed `StoredNonce` to `Nonce`
+
 ## [0.3.0.beta6] – 2026-11-23
 
 - added `prompt:` option to `Client#authorize`
