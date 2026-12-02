@@ -54,7 +54,7 @@ module AuthProto
       # Deletes a stored value.
       #
       # @param key [String] nonempty key beginning with `atproto:`
-      # @return [Boolean] backend deletion status; see adapter-specific semantics
+      # @return [Boolean] whether the backend removed a stored entry
       # @raise [StorageError] if validation or storage fails
       # @raise [NotImplementedError] unless overridden by a storage adapter
       #

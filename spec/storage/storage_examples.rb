@@ -57,10 +57,13 @@ shared_examples "a storage implementation" do
       storage.get("atproto:test:missing").should be_nil
     end
 
-    it "should delete values" do
-      storage.set("atproto:test:delete", "value")
-      (storage.delete("atproto:test:delete")).should be_truthy
-      storage.get("atproto:test:delete").should be_nil
+    it "should report whether a stored value was deleted" do
+      key = 'atproto:test:delete'
+      storage.set(key, '')
+
+      storage.delete(key).should be true
+      storage.get(key).should be_nil
+      storage.delete(key).should be false
     end
 
     it "should check existence" do

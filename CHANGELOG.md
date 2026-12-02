@@ -5,6 +5,7 @@
   - only use string values
   - accept nil passed as the value to `#set` and delete the entry in this case
   - return nil/void from the `#set` methods (since failures always resulted in a raised error anyway)
+  - consistently return false from `#delete` if the item wasn't found
   - duplicate the saved value if needed so that it isn't stored by reference
 - changed `KeySet` initializer to reject an explicit nil value for `key`
 

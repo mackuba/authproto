@@ -4,7 +4,7 @@ module AuthProto
       def initialize: () -> void
       def set: (String key, String? value, ?ttl: Integer?) -> void
       def get: (String key) -> String?
-      def delete: (String key) -> true
+      def delete: (String key) -> bool
       def exists?: (String key) -> bool
       def cleanup_expired_records: () -> void
       def with_lock: [T] (String key, ?ttl: Integer) { () -> T } -> T

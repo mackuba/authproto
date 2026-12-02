@@ -71,7 +71,7 @@ module AuthProto
       #
       # @param session_id [String] nonempty OAuth session identifier
       # @param url [String, URI::HTTPS] HTTPS URL whose origin owns the nonce
-      # @return [Boolean] backend deletion status
+      # @return [Boolean] true if the entry was present and was deleted
       # @raise [ArgumentError] if the session ID or URL is invalid
       # @raise [Storage::StorageError] if deletion fails
       #

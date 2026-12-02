@@ -78,16 +78,17 @@ module AuthProto
       # Deletes a key from Memory storage.
       #
       # @param key [String] nonempty key beginning with `atproto:`
-      # @return [true] `true`, including when the key was absent
+      # @return [Boolean] whether a stored entry was deleted
       # @raise [StorageError] if the key is invalid
       #
       def delete(key)
         validate_key(key)
 
         @monitor.synchronize do
-          @data.delete(key)
+          result = @data.delete(key)
+          was_deleted = !result.nil?
           @expirations.delete(key)
-          true
+          was_deleted
         end
       end
 
