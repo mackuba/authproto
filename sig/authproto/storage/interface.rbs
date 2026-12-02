@@ -6,7 +6,7 @@ module AuthProto
     end
 
     class Interface
-      def set: (String key, String? value, ?ttl: Integer?) -> bool
+      def set: (String key, String? value, ?ttl: Integer?) -> void
       def get: (String key) -> String?
       def delete: (String key) -> bool
       def exists?: (String key) -> bool

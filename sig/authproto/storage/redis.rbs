@@ -5,7 +5,7 @@ module AuthProto
       end
 
       def initialize: (?redis_client: _RedisClient?) -> void
-      def set: (String key, String? value, ?ttl: Integer?) -> true
+      def set: (String key, String? value, ?ttl: Integer?) -> void
       def get: (String key) -> String?
       def delete: (String key) -> bool
       def exists?: (String key) -> bool

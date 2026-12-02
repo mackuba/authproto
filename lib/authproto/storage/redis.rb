@@ -39,7 +39,7 @@ module AuthProto
       # @param value [String, nil] value to store, or `nil` to delete the key
       # @param ttl [Integer, nil] positive expiry in seconds, or `nil` for no new expiry
       #
-      # @return [true] if the write or deletion succeeds
+      # @return [void]
       # @raise [StorageError] if key, value, or TTL validation fails
       # @raise [RedisError] if the backend operation fails
       #
@@ -50,11 +50,11 @@ module AuthProto
 
         if value.nil?
           delete(key)
-          return true
+          return
         end
 
         @redis_client.set(key, value, ex: ttl)
-        true
+        nil
       rescue ::Redis::BaseError => e
         raise RedisError, "Failed to set value: #{e.message}"
       end

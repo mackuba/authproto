@@ -33,7 +33,7 @@ module AuthProto
       # @param key [String] nonempty key beginning with `atproto:`
       # @param value [String, nil] value to store, or `nil` to delete the key
       # @param ttl [Integer, nil] positive expiry in seconds, or `nil` to clear any expiry
-      # @return [true] if the write or deletion succeeds
+      # @return [void]
       # @raise [StorageError] if key, value, or TTL validation fails
       #
       def set(key, value, ttl: nil)
@@ -43,7 +43,7 @@ module AuthProto
 
         if value.nil?
           delete(key)
-          return true
+          return
         end
 
         @monitor.synchronize do
@@ -54,9 +54,9 @@ module AuthProto
           else
             @expirations.delete(key)
           end
-
-          true
         end
+
+        nil
       end
 
       # Retrieves an unexpired value from Memory storage.

@@ -65,7 +65,7 @@ module AuthProto
       # @param value [String, nil] value to store, or `nil` to delete the key
       # @param ttl [Integer, nil] positive expiry in seconds, or `nil` for no new expiry
       #
-      # @return [true] if the write or deletion succeeds
+      # @return [void]
       # @raise [StorageError] if key, value, or TTL validation fails
       # @raise [SQLiteError] if the backend operation fails
       #
@@ -76,7 +76,7 @@ module AuthProto
 
         if value.nil?
           delete(key)
-          return true
+          return
         end
 
         expires_at = ttl && (current_time + ttl)
@@ -90,7 +90,7 @@ module AuthProto
           [key, value, expires_at]
         )
 
-        true
+        nil
       rescue SQLite3::Exception => e
         raise SQLiteError, "Failed to set value: #{e.message}"
       end

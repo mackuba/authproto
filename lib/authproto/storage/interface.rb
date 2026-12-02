@@ -32,7 +32,7 @@ module AuthProto
       # @param key [String] nonempty key beginning with `atproto:`
       # @param value [String, nil] string to store, including empty strings, or nil to delete the key
       # @param ttl [Integer, nil] positive lifetime in seconds, or `nil` for no expiry
-      # @return [Boolean] whether the operation succeeded, including deletion of an absent key
+      # @return [void]
       # @raise [StorageError] if validation or storage fails
       # @raise [NotImplementedError] unless overridden by a storage adapter
       #

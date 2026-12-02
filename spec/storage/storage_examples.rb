@@ -8,7 +8,7 @@ shared_examples "a storage implementation" do
 
   describe "basic operations" do
     it "should store and retrieve values" do
-      storage.set("atproto:test:key", "value")
+      storage.set("atproto:test:key", "value").should be_nil
       storage.get("atproto:test:key").should == "value"
     end
 
@@ -16,11 +16,11 @@ shared_examples "a storage implementation" do
       key = 'atproto:test:nil'
       storage.set(key, 'present')
 
-      storage.set(key, nil, ttl: 30).should be true
+      storage.set(key, nil, ttl: 30).should be_nil
       storage.get(key).should be_nil
       storage.exists?(key).should be false
 
-      storage.set(key, nil).should be true
+      storage.set(key, nil).should be_nil
       storage.exists?(key).should be false
     end
 

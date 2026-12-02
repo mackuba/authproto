@@ -49,11 +49,7 @@ module AuthProto
         origin = normalize_url(url)
 
         key = Storage::KeyBuilder.nonce_key(session_id, origin)
-        success = AuthProto.storage.set(key, nonce, ttl: @ttl)
-
-        if !success
-          raise NonceError, "Failed to store nonce"
-        end
+        AuthProto.storage.set(key, nonce, ttl: @ttl)
       end
 
       # Retrieves the current nonce for a session and URL's origin.
