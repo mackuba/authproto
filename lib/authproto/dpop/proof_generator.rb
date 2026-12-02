@@ -16,29 +16,36 @@ module AuthProto
     #
     # @api private
     #
-    # Creates and manages DPoP proof JWTs according to RFC 9449.
-    # DPoP proofs are used to prove possession of a key when making
-    # HTTP requests. Each proof is a JWT that includes details about
-    # the request and is signed by the DPoP key.
+    # Generates DPoP proofs (JWT strings) for a given OAuth session, used for authenticating requests
+    # made in the context of that session.
+    #
+    # A DPoP proof is generated using a {KeySet} which is generated for that session when it's first created
+    # (and is persisted in storage between runs), and proves that the request is being made using a client
+    # that has access to the private key in that key pair. The receiving servers verify that a session makes requests
+    # with DPoP proofs generated using the same key pair for the duration of the session.
     #
 
     class ProofGenerator
 
-      # Error raised for proof generation/validation issues
+      # Error raised on proof generation or validation issues
       class ProofError < AuthProto::Error; end
 
-      # Builds and signs a fresh DPoP JWT with `jti`, `htm`, `htu` and `iat` claims.
+      # Creates and signs a fresh DPoP JWT for authenticating a request to the given URI using a specified keyset.
       #
-      # Includes a nonce when provided and an access-token hash whenever an access token
-      # is supplied. The URI normalizer removes query strings, fragments and default ports.
+      # The optional parameters include a nonce to use, and an access token to bind the proof to – for requests made
+      # to the resource server once the OAuth authorization flow is completed. If a nonce is not passed, a proof will
+      # be generated without one; servers will reject a request with such DPoP proof and will return a `use_dpop_nonce`
+      # error response that includes a new nonce (this happens if either no previous nonce has been received yet, or
+      # the previous nonce saved in the storage has expired).
       #
-      # @param key_set [KeySet] key belonging to the session making this request
-      # @param method [String] nonempty HTTP method, converted to uppercase
-      # @param uri [String, URI::HTTPS] absolute HTTPS request URL
+      # @param key_set [KeySet] private and public key belonging to the session that makes this request
+      # @param method [String] HTTP method (may be lowercase)
+      # @param uri [String, URI::HTTPS] absolute HTTPS URL to which the request is made
       # @param nonce [String, nil] server-provided nonce to include
-      # @param access_token [String, nil] access token to bind to the proof
-      # @return [JOSE::SignedBinary] compact signed DPoP JWT
-      # @raise [ProofError] if input validation or proof generation fails
+      # @param access_token [String, nil] access token used in the request to bind the proof to
+      #
+      # @return [JOSE::SignedBinary] signed DPoP JWT in string form
+      # @raise [ProofError] if the input validation or proof generation fails
       #
       def generate(key_set:, method:, uri:, nonce: nil, access_token: nil)
         raise ProofError, "invalid key_set type" unless key_set.is_a?(KeySet)
@@ -90,7 +97,7 @@ module AuthProto
         # Add the nonce if provided
         payload['nonce'] = nonce if nonce
 
-        # Bind the proof to the access token whenever one is supplied
+        # Bind the proof to the access token if one is supplied
         payload['ath'] = generate_access_token_hash(access_token) unless access_token.nil?
 
         payload

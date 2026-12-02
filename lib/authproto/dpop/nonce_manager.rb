@@ -13,9 +13,11 @@ module AuthProto
     #
     # @api private
     #
-    # Manages DPoP nonces provided by servers during the OAuth flow.
-    # Tracks separate nonces for each session and server using persistent storage.
-    # Thread-safe to handle concurrent requests.
+    # Manages DPoP nonces provided by the servers the client connects to, which are used to generate the DPoP proofs.
+    #
+    # Nonces are tracked separately for each server origin a given session is connecting to (e.g. a separate nonce
+    # for the resource server and the authorization server, unless they are on the same origin). They are persisted
+    # between requests in the configured storage.
     #
 
     class NonceManager
@@ -23,22 +25,23 @@ module AuthProto
       # Regexp for checking the nonce value for invalid characters
       NONCE_REGEXP = /\A[\x21\x23-\x5B\x5D-\x7E]+\z/
 
-      # Creates a nonce manager using the global storage backend.
+      # Creates a nonce manager using the configured storage backend.
       #
-      # @param ttl [Integer, nil] nonce lifetime in seconds; `nil` uses {Configuration#dpop_nonce_lifetime}
+      # @param ttl [Integer, nil] nonce lifetime in seconds, defaults to {Configuration#dpop_nonce_lifetime}
       #
       def initialize(ttl: nil)
         @ttl = ttl || AuthProto.configuration.dpop_nonce_lifetime
       end
 
-      # Stores a nonce for the session and URL's origin, replacing any previous value.
+      # Stores a nonce assigned to the given session and origin server of the specified URL,
+      # replacing any previous value.
       #
-      # @param nonce [String] server-provided nonce using RFC 9449's `1*NQCHAR` syntax
-      # @param session_id [String] nonempty OAuth session identifier
-      # @param url [String, URI::HTTPS] HTTPS URL whose origin owns the nonce
-      # @return [void]
+      # @param nonce [String] server-provided nonce string
+      # @param session_id [String] OAuth session identifier
+      # @param url [String, URI::HTTPS] HTTPS URL for which the nonce was issued
+      #
       # @raise [ArgumentError] if any of the inputs are invalid
-      # @raise [Storage::StorageError] if backend validation or storage fails
+      # @raise [Storage::StorageError] if saving the nonce fails
       #
       def update(nonce:, url:, session_id:)
         validate_session_id(session_id)
@@ -49,13 +52,14 @@ module AuthProto
         AuthProto.storage.set(key, nonce, ttl: @ttl)
       end
 
-      # Retrieves the current nonce for a session and URL's origin.
+      # Looks up the most recent stored nonce for a given session and origin matching one in the requested URL.
       #
-      # @param session_id [String] nonempty OAuth session identifier
-      # @param url [String, URI::HTTPS] HTTPS URL whose origin owns the nonce
-      # @return [String, nil] stored nonce, or `nil` when missing, expired, or invalid
+      # @param session_id [String] OAuth session identifier
+      # @param url [String, URI::HTTPS] HTTPS URL to which the client wants to send a request
+      #
+      # @return [String, nil] the stored nonce, or `nil` when missing, expired or invalid
       # @raise [ArgumentError] if the session ID or URL is invalid
-      # @raise [Storage::StorageError] if storage retrieval fails
+      # @raise [Storage::StorageError] if storage lookup fails
       #
       def get(url:, session_id:)
         validate_session_id(session_id)
@@ -67,10 +71,11 @@ module AuthProto
         nonce if valid_nonce?(nonce)
       end
 
-      # Removes the stored nonce for a session and URL's origin.
+      # Clears the nonce stored for the given session and URL origin.
       #
-      # @param session_id [String] nonempty OAuth session identifier
-      # @param url [String, URI::HTTPS] HTTPS URL whose origin owns the nonce
+      # @param session_id [String] OAuth session identifier
+      # @param url [String, URI::HTTPS] HTTPS URL for whose origin the nonce should be cleared
+      #
       # @return [Boolean] true if the entry was present and was deleted
       # @raise [ArgumentError] if the session ID or URL is invalid
       # @raise [Storage::StorageError] if deletion fails

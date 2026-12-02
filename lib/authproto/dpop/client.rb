@@ -9,53 +9,44 @@ require_relative 'nonce_manager'
 require_relative 'proof_generator'
 
 module AuthProto
-
-  #
-  # @api private
-  #
-  # Shared proof generation and server-origin nonces for DPoP authentication.
-  #
-
   module DPoP
 
     #
-    # Shared DPoP client using session-owned signing keys and nonces scoped to
-    # each session and server origin. Generates RFC 9449 proofs, processes nonce
-    # updates, and detects nonce challenges. Response processing requires a nonce
-    # on every DPoP response, as required by the AT Protocol OAuth profile.
+    # A helper for {AuthProto::Client} which coordinates generating DPoP proofs for requests and managing
+    # server-provided nonces.
     #
 
     class Client
       include HTTPHelpers
 
-      # Error raised for DPoP client operations
+      # Error raised on DPoP operation failures
       class Error < AuthProto::Error; end
 
-      # Generator for per-request DPoP JWTs.
+      # Handles generating DPoP proofs for specific requests.
       # @return [ProofGenerator]
       attr_reader :proof_generator
 
-      # Persistent nonce store, indexed by session and server origin.
+      # Manages DPoP nonces assigned to request URI origins and loading & saving them to persistent storage.
       # @return [NonceManager]
       attr_reader :nonce_manager
 
-      # Creates a shared proof generator and nonce storage scoped to sessions and server origins.
+      # Creates a new DPoP client together with proof generator and nonce manager helpers.
       #
-      # @param nonce_ttl [Integer, nil] stored nonce lifetime in seconds; `nil` uses {Configuration#dpop_nonce_lifetime}
-      # @raise [ArgumentError] if the encryption master key is not valid Base64
+      # @param nonce_ttl [Integer, nil] nonce lifetime in seconds, defaults to {Configuration#dpop_nonce_lifetime}
       #
       def initialize(nonce_ttl: nil)
         @nonce_manager = NonceManager.new(ttl: nonce_ttl)
         @proof_generator = ProofGenerator.new
       end
 
-      # Generates a fresh DPoP proof using the stored nonce for the session and origin, if available.
+      # Creates and signs a fresh DPoP proof JWT for authenticating a session's request to the given URI.
       #
-      # @param session [State::Session] session whose DPoP key signs the request
-      # @param method [String] HTTP method, converted to uppercase
-      # @param uri [String, URI::HTTPS] absolute HTTPS request URL; query and fragment are omitted from the signed `htu`
-      # @param access_token [String, nil] token to bind with an `ath` claim
-      # @return [JOSE::SignedBinary] compact signed DPoP JWT
+      # @param session [State::Session] the session whose DPoP key is used to sign the proof
+      # @param method [String] request HTTP method (may be lowercase)
+      # @param uri [String, URI::HTTPS] absolute HTTPS URL to which the request is made (query & fragment are ignored)
+      # @param access_token [String, nil] access token used in the request to bind the proof to
+      #
+      # @return [JOSE::SignedBinary] signed DPoP JWT in string form
       # @raise [Error] if URI parsing, nonce lookup or signing fails
       #
       def generate_proof(session:, method:, uri:, access_token: nil)
@@ -72,14 +63,17 @@ module AuthProto
         raise Error, "Failed to generate proof: #{e.message}"
       end
 
-      # Stores a `DPoP-Nonce` response header for future requests to the same origin.
-      # Call after every DPoP HTTP attempt, before accepting a result or deciding to retry.
-      # Header names are case-insensitive; missing, malformed and duplicate nonces are rejected.
+      # Extracts a nonce returned by the server from the `DPoP-Nonce` header in the response and stores it in the
+      # configured storage for use in subsequent requests to the same origin. The response is required to have
+      # a valid `DPoP-Nonce` header – a response with no such header or with multiple matching headers is rejected.
       #
-      # @param session_id [String] session that made the request
-      # @param response [Hash{Symbol => Object}] HTTP response with `:status`, `:headers`, and `:body`
-      # @param url [String, URI::HTTPS] URL of the request that produced the response
-      # @return [void]
+      # To ensure that the client correctly manages and applies the nonces, you need to either call this method
+      # after every request passing it the received response (for both successful and error responses), or wrap
+      # requests in calls to {#with_nonce_handling}.
+      #
+      # @param session_id [String] identifier of the session that made the request
+      # @param response [Hash{Symbol => Object}] HTTP response as a hash with `:status`, `:headers` and `:body`
+      # @param url [String, URI::HTTPS] the URL to which the request was made
       # @raise [Error] if nonce validation or persistence fails
       #
       def process_response(response, url:, session_id:)
@@ -101,14 +95,15 @@ module AuthProto
         raise Error, "Failed to process response: #{e.message}"
       end
 
-      # Detects a nonce challenge without treating other errors as nonce challenges.
+      # Analyzes a received HTTP response and checks if it includes a `"use_dpop_nonce"` error code,
+      # which indicates that a request needs to be repeated with a new nonce.
       #
-      # Recognizes HTTP 400 JSON errors and an HTTP 401 DPoP authentication
-      # challenge. Header/parameter names and the scheme are case-insensitive;
-      # error values are case-sensitive. Multiple DPoP challenges are treated as ambiguous.
+      # The nonce error is detected in both HTTP 400 Bad Request responses with a JSON body, returned for OAuth flow
+      # and token requests, and in HTTP 401 Unauthorized requests with a `"WWW-Authenticate"` header, returned from
+      # data requests to the resource server.
       #
-      # @param response [Hash{Symbol => Object}] HTTP response with status, headers and body
-      # @return [Boolean] whether the response requests a retry with a server nonce
+      # @param response [Hash{Symbol => Object}] HTTP response as a hash with `:status`, `:headers` and `:body`
+      # @return [Boolean] whether the response indicates that the server requires a retry with a new nonce
       # @raise [Error] if the response or its headers have an invalid type
       #
       def has_nonce_error?(response)
@@ -132,16 +127,39 @@ module AuthProto
         end
       end
 
-      # Runs a DPoP request and retries once if the server requests a new nonce.
-      # Processes every response before returning it or invoking the block again.
-      # The block must build a fresh proof and send the request on each invocation;
-      # the initial proof may already include a cached nonce.
+      # Makes a request in the passed block, analyzes the received response, and if the response includes
+      # a `"use_dpop_nonce"` error, repeats the same request (calling the block again) with an updated nonce.
+      # Updated nonce is extracted from the response after both requests and saved into storage
+      # (via {#process_response}).
+      #
+      # The block should make a single request with a DPoP proof generated using the nonce stored in the AuthProto
+      # storage, if available (e.g. using {AuthProto::Client#auth_headers}), and should return the received response
+      # in the form of a hash with `:status`, `:headers` and `:body`. The block will be called either once (if the
+      # request succeeds, or fails with an error other than `"use_dpop_nonce"`), or twice if the first request returns
+      # `"use_dpop_nonce"` (with the method updating the nonce saved in the storage before the second request).
+      #
+      # @example
+      #   endpoint = "https://#{pds_host}/xrpc/app.bsky.feed.getTimeline"
+      #
+      #   response = client.with_nonce_handling(session_id, endpoint) do
+      #     headers = client.auth_headers(
+      #       session_id: session_id,
+      #       method: 'GET',
+      #       url: endpoint
+      #     )
+      #
+      #     res = Net::HTTP.get_response(URI(endpoint), headers)
+      #
+      #     { headers: res.to_hash, body: res.body, status: res.code }
+      #   end
       #
       # @param session_id [String] ID of the session making the request
-      # @param url [String, URI::HTTPS] request URL whose origin owns the nonce
-      # @yield sends one HTTP request using a fresh DPoP proof
-      # @yieldreturn [Hash{Symbol => Object}] HTTP response with status, headers and body
-      # @return [Hash{Symbol => Object}] final response, including any remaining error
+      # @param url [String, URI::HTTPS] the URL to which the request is being made
+      #
+      # @yield block which should make one HTTP request using a fresh DPoP proof
+      # @yieldreturn [Hash{Symbol => Object}] HTTP response as a hash with `:status`, `:headers` and `:body`
+      #
+      # @return [Hash{Symbol => Object}] the final response hash (from the second or the only request)
       # @raise [Error] if a response lacks a valid nonce or nonce persistence fails
       #
       def with_nonce_handling(session_id, url)

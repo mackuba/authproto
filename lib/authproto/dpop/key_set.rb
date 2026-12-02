@@ -12,9 +12,12 @@ module AuthProto
     #
     # @api private
     #
-    # Holds an ES256 signing keypair and imports/exports JWKs for DPoP proofs.
-    # Keys are held in memory; the session serializer handles encrypted persistence.
-    # Uses JOSE for cryptographic operations and key format handling.
+    # Holds a key pair of ES256 signing keys used to sign DPoP proofs.
+    #
+    # The keys are held in memory and persisted in the configured storage in encrypted form, so subsequent
+    # connections within the same session on the next launch reuse the same key pair. A key pair is generated
+    # once for a given session when the session is registered, and is reused for the duration of the session,
+    # across token refreshes.
     #
 
     class KeySet
@@ -22,17 +25,20 @@ module AuthProto
       # Error raised when key operations fail
       class KeyError < AuthProto::Error; end
 
-      # Elliptic curve used for DPoP signing keys.
+      # Type of elliptic curve used for the DPoP signing keys.
       # @return [String]
       CURVE = "P-256"
 
-      # Private EC P-256 keypair used for signing.
+      private_constant :CURVE
+
+      # Private key pair of P-256 elliptic curve keys used for DPoP signing.
       # @return [JOSE::JWK]
       attr_reader :key
 
-      # Creates a new KeySet instance with an optional existing keypair
+
+      # Creates a new KeySet instance with a new or existing key pair.
       #
-      # @param key [JOSE::JWK, nil] Optional existing keypair to use
+      # @param key [JOSE::JWK] an existing keypair to use; call `KeySet.new` with no arguments to generate a new one
       # @raise [KeyError] if the provided key is invalid
       #
       def initialize(key = generate_keypair)
@@ -42,8 +48,8 @@ module AuthProto
 
       # Exports the public key for embedding in a DPoP proof.
       #
-      # @return [Hash{String => Object}] public JWK without private key material
-      # @raise [KeyError] if public-key export fails
+      # @return [Hash{String => Object}] JWK object with the public key, without private key data
+      # @raise [KeyError] if public key export fails
       #
       def public_jwk
         @key.to_public_map.to_h
@@ -51,16 +57,18 @@ module AuthProto
         raise KeyError, "Failed to export public key: #{e.message}"
       end
 
-      # Signs a JSON payload with the supplied protected JWS header and ES256.
-      # Hash keys are recursively converted to strings.
+      # Signs a provided JWT payload and header with the stored key pair.
       #
-      # @param header [Hash{String, Symbol => Object}] protected JOSE header fields
-      # @param payload [Hash{String, Symbol => Object}] JWT claims to JSON-encode
-      # @return [JOSE::SignedBinary] compact JWS (a string subclass)
+      # Hash keys are recursively converted to strings before signing, so the keys can be either strings or symbols.
+      # The header must contain an `alg` field set to `"ES256"`.
+      #
+      # @param header [Hash{String, Symbol => Object}] JWT header object
+      # @param payload [Hash{String, Symbol => Object}] JWT payload object
+      # @return [JOSE::SignedBinary] compact JWS form (a string subclass)
       # @raise [KeyError] if encoding or signing fails
       #
       def sign_segments(header, payload)
-        # Deep transform all keys to strings to avoid symbol comparison issues
+        # Deep transform all symbol keys to strings
         header = deep_stringify_keys(header)
         payload = deep_stringify_keys(payload)
 
@@ -70,40 +78,36 @@ module AuthProto
           raise KeyError, "unexpected algorightm in the header: #{header['alg'].inspect}, should be '#{ALGORITHM}'"
         end
 
-        # Convert payload to JSON string before signing
-        payload_json = JSON.generate(payload)
+        payload_string = JSON.generate(payload)
 
-        # Create the JWS with our header and payload
-        jws = @key.sign(payload_json, header)
-
-        # Get the compact serialization
-        jws.compact
+        jws_map = @key.sign(payload_string, header)
+        jws_map.compact
       rescue StandardError => e
         raise KeyError, "Failed to sign segments: #{e.message}"
       end
 
-      # Exports this keypair including its private signing material.
+      # Exports this keypair, including both the public and private key.
       #
-      # @return [Hash{String => Object}] private JWK including the secret `d` component
-      # @raise [KeyError] if export fails
+      # @return [Hash{String => Object}] JWK object including the private key data in the `d` field
+      # @raise [KeyError] if the key export fails
       #
       def private_jwk
         @key.to_map.to_h
       rescue StandardError => e
-        raise KeyError, "Failed to export key: #{e.message}"
+        raise KeyError, "Failed to export key pair: #{e.message}"
       end
 
-      # Imports an EC P-256 JWK and validates that it can sign and verify.
+      # Creates a {KeySet} from a stored EC P-256 JWK and validates it.
       #
-      # @param jwk [Hash{String => Object}, JOSE::Map] JWK including private key material
-      # @return [KeySet] imported and validated keypair wrapper
-      # @raise [KeyError] if import or key validation fails
+      # @param jwk [Hash{String => Object}, JOSE::Map] JWK including both the public and private key
+      # @return [KeySet] {KeySet} object wrapping the imported keypair
+      # @raise [KeyError] if the import or key validation fails
       #
       def self.from_jwk(jwk)
         key = JOSE::JWK.from_map(jwk)
         new(key)
       rescue StandardError => e
-        raise KeyError, "Failed to import key: #{e.message}"
+        raise KeyError, "Failed to import key pair: #{e.message}"
       end
 
 
@@ -112,13 +116,7 @@ module AuthProto
       def generate_keypair
         JOSE::JWK.generate_key([:ec, CURVE])
       rescue StandardError => e
-        raise KeyError, "Failed to generate keypair: #{e.message}"
-      end
-
-      def sign(data)
-        @key.sign(data, { 'alg' => ALGORITHM }).compact
-      rescue StandardError => e
-        raise KeyError, "Failed to sign data: #{e.message}"
+        raise KeyError, "Failed to generate key pair: #{e.message}"
       end
 
       def deep_stringify_keys(obj)
@@ -134,23 +132,17 @@ module AuthProto
         end
       end
 
-      def verify(signed_jws)
-        verified, payload, = @key.verify(signed_jws)
-        verified
-      rescue StandardError => e
-        raise KeyError, "Failed to verify signature: #{e.message}"
-      end
-
       def validate_keypair
         raise KeyError, "Invalid key type: #{@key.kty}, must be :ec" unless @key.kty.is_a?(JOSE::JWK::KTY_EC)
 
         curve = @key.to_map['crv']
         raise KeyError, "Invalid curve: #{curve}, must be #{CURVE}" unless curve == CURVE
 
-        # Verify we can perform basic operations
-        test_data = 'test'
-        signed = sign(test_data)
-        raise KeyError, "Key validation failed: signature verification error" unless verify(signed)
+        # Verify that we can perform basic operations
+        signed_map = @key.sign('test', { 'alg' => ALGORITHM }).compact
+        verified, _ = @key.verify(signed_map)
+
+        raise KeyError, "Key validation failed: signature verification error" unless verified
       rescue StandardError => e
         raise KeyError, "Key validation failed: #{e.message}"
       end
