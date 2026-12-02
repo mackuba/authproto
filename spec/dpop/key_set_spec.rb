@@ -60,9 +60,25 @@ describe AuthProto::DPoP::KeySet do
   end
 
   describe "#sign_segments" do
-    it "should sign a JSON payload with ES256 even when a different algorithm is requested" do
-      keyset = AuthProto::DPoP::KeySet.new(valid_keypair)
-      signature = keyset.sign_segments({ alg: 'ES384', typ: 'dpop+jwt' }, { nested: { value: 'test' } })
+    it "should reject a signing algorithm other than ES256" do
+      keyset = described_class.new(valid_keypair)
+
+      expect {
+        keyset.sign_segments({ alg: 'ES384', typ: 'dpop+jwt' }, { nested: { value: 'test' } })
+      }.to raise_error(described_class::KeyError, /ES384.*ES256/)
+    end
+
+    it "should require a signing algorithm" do
+      keyset = described_class.new(valid_keypair)
+
+      expect {
+        keyset.sign_segments({ typ: 'dpop+jwt' }, { nested: { value: 'test' } })
+      }.to raise_error(described_class::KeyError, /missing alg key in the header/)
+    end
+
+    it "should sign a JSON payload with ES256" do
+      keyset = described_class.new(valid_keypair)
+      signature = keyset.sign_segments({ alg: 'ES256', typ: 'dpop+jwt' }, { nested: { value: 'test' } })
       verified, payload, header = valid_keypair.verify(signature)
 
       verified.should be_truthy

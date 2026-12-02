@@ -52,7 +52,7 @@ module AuthProto
       end
 
       # Signs a JSON payload with the supplied protected JWS header and ES256.
-      # Hash keys are recursively converted to strings. The algorithm is forced to `ES256`.
+      # Hash keys are recursively converted to strings.
       #
       # @param header [Hash{String, Symbol => Object}] protected JOSE header fields
       # @param payload [Hash{String, Symbol => Object}] JWT claims to JSON-encode
@@ -64,17 +64,17 @@ module AuthProto
         header = deep_stringify_keys(header)
         payload = deep_stringify_keys(payload)
 
-        # Configure JOSE to use ES256 for signing
-        signing_config = { 'alg' => ALGORITHM }
-
-        # Merge our header with JOSE's required fields
-        full_header = header.merge(signing_config)
+        if header['alg'].nil?
+          raise KeyError, "missing alg key in the header"
+        elsif header['alg'] != ALGORITHM
+          raise KeyError, "unexpected algorightm in the header: #{header['alg'].inspect}, should be '#{ALGORITHM}'"
+        end
 
         # Convert payload to JSON string before signing
         payload_json = JSON.generate(payload)
 
         # Create the JWS with our header and payload
-        jws = @key.sign(payload_json, full_header)
+        jws = @key.sign(payload_json, header)
 
         # Get the compact serialization
         jws.compact
