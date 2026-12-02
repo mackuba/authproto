@@ -18,6 +18,10 @@ describe AuthProto::DPoP::KeySet do
       }.to raise_error(AuthProto::DPoP::KeySet::KeyError)
     end
 
+    it "should reject an explicitly provided nil keypair" do
+      expect { described_class.new(nil) }.to raise_error(described_class::KeyError)
+    end
+
     it "should generate a new keypair if none is provided" do
       keyset = AuthProto::DPoP::KeySet.new
       key = keyset.key

@@ -35,8 +35,8 @@ module AuthProto
       # @param key [JOSE::JWK, nil] Optional existing keypair to use
       # @raise [KeyError] if the provided key is invalid
       #
-      def initialize(key = nil)
-        @key = key || generate_keypair
+      def initialize(key = generate_keypair)
+        @key = key
         validate_keypair
       end
 
