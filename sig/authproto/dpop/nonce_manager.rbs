@@ -3,9 +3,6 @@ module AuthProto
     class NonceManager
       @ttl: Integer
 
-      class NonceError < AuthProto::Error
-      end
-
       def initialize: (?ttl: Integer?) -> void
       def update: (nonce: String, url: (String | URI::HTTPS), session_id: String) -> void
       def get: (url: (String | URI::HTTPS), session_id: String) -> String?

@@ -23,9 +23,6 @@ module AuthProto
       # Regexp for checking the nonce value for invalid characters
       NONCE_REGEXP = /\A[\x21\x23-\x5B\x5D-\x7E]+\z/
 
-      # Error for nonce-related issues
-      class NonceError < AuthProto::Error; end
-
       # Creates a nonce manager using the global storage backend.
       #
       # @param ttl [Integer, nil] nonce lifetime in seconds; `nil` uses {Configuration#dpop_nonce_lifetime}
@@ -40,7 +37,7 @@ module AuthProto
       # @param session_id [String] nonempty OAuth session identifier
       # @param url [String, URI::HTTPS] HTTPS URL whose origin owns the nonce
       # @return [void]
-      # @raise [NonceError] if inputs are invalid or storage reports failure
+      # @raise [ArgumentError] if any of the inputs are invalid
       # @raise [Storage::StorageError] if backend validation or storage fails
       #
       def update(nonce:, url:, session_id:)
@@ -57,7 +54,7 @@ module AuthProto
       # @param session_id [String] nonempty OAuth session identifier
       # @param url [String, URI::HTTPS] HTTPS URL whose origin owns the nonce
       # @return [String, nil] stored nonce, or `nil` when missing, expired, or invalid
-      # @raise [NonceError] if the session ID or URL is invalid
+      # @raise [ArgumentError] if the session ID or URL is invalid
       # @raise [Storage::StorageError] if storage retrieval fails
       #
       def get(url:, session_id:)
@@ -75,7 +72,7 @@ module AuthProto
       # @param session_id [String] nonempty OAuth session identifier
       # @param url [String, URI::HTTPS] HTTPS URL whose origin owns the nonce
       # @return [Boolean] backend deletion status
-      # @raise [NonceError] if the session ID or URL is invalid
+      # @raise [ArgumentError] if the session ID or URL is invalid
       # @raise [Storage::StorageError] if deletion fails
       #
       def clear(url:, session_id:)
@@ -92,7 +89,7 @@ module AuthProto
       def validate_session_id(session_id)
         return if session_id.is_a?(String) && !session_id.empty?
 
-        raise NonceError, "session_id must be a nonempty string"
+        raise ArgumentError, "session_id must be a nonempty string"
       end
 
       def normalize_url(url)
@@ -106,9 +103,9 @@ module AuthProto
       end
 
       def validate_inputs(nonce, url)
-        raise NonceError, "nonce must not be empty" if nonce.to_s == ''
-        raise NonceError, "Invalid DPoP nonce" unless nonce.is_a?(String)
-        raise NonceError, "Invalid characters in the DPoP nonce" unless valid_nonce?(nonce)
+        raise ArgumentError, "nonce must not be empty" if nonce.to_s == ''
+        raise ArgumentError, "Invalid DPoP nonce" unless nonce.is_a?(String)
+        raise ArgumentError, "Invalid characters in the DPoP nonce" unless valid_nonce?(nonce)
 
         validate_url(url)
       end
@@ -118,13 +115,13 @@ module AuthProto
       end
 
       def validate_url(url)
-        raise NonceError, "url is required" if url.nil? || url == ''
+        raise ArgumentError, "url is required" if url.nil? || url == ''
 
         uri = ValidatedURI.new(url)
 
-        raise NonceError, "url must be HTTPS" unless uri.scheme == 'https'
+        raise ArgumentError, "url must be HTTPS" unless uri.scheme == 'https'
       rescue URI::InvalidURIError => e
-        raise NonceError, "invalid url: #{e.message}"
+        raise ArgumentError, "invalid url: #{e.message}"
       end
     end
   end

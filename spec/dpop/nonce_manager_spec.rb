@@ -81,7 +81,7 @@ describe AuthProto::DPoP::NonceManager do
 
         expect {
           nonce_manager.update(session_id: session_id, nonce: value, url: url)
-        }.to raise_error(AuthProto::DPoP::NonceManager::NonceError, /Invalid.*DPoP nonce/)
+        }.to raise_error(ArgumentError, /Invalid.*DPoP nonce/)
 
         nonce_manager.get(url: url, session_id: session_id).should == nonce
       end
@@ -93,7 +93,7 @@ describe AuthProto::DPoP::NonceManager do
 
         expect {
           nonce_manager.update(session_id: session_id, nonce: value, url: url)
-        }.to raise_error(AuthProto::DPoP::NonceManager::NonceError, /nonce must not be empty/)
+        }.to raise_error(ArgumentError, /nonce must not be empty/)
 
         nonce_manager.get(url: url, session_id: session_id).should == nonce
       end
@@ -122,13 +122,10 @@ describe AuthProto::DPoP::NonceManager do
       it "should reject HTTP server URL #{url} for nonce storage, retrieval and deletion" do
         expect {
           nonce_manager.update(session_id: session_id, nonce: nonce, url: url)
-        }.to raise_error(described_class::NonceError, /HTTPS/)
-        expect {
-          nonce_manager.get(url: url, session_id: session_id)
-        }.to raise_error(described_class::NonceError, /HTTPS/)
-        expect {
-          nonce_manager.clear(url: url, session_id: session_id)
-        }.to raise_error(described_class::NonceError, /HTTPS/)
+        }.to raise_error(ArgumentError, /HTTPS/)
+
+        expect { nonce_manager.get(url: url, session_id: session_id) }.to raise_error(ArgumentError, /HTTPS/)
+        expect { nonce_manager.clear(url: url, session_id: session_id) }.to raise_error(ArgumentError, /HTTPS/)
       end
     end
 
@@ -140,15 +137,13 @@ describe AuthProto::DPoP::NonceManager do
     end
 
     it "should raise an error if nonce is invalid" do
-      expect {
-        nonce_manager.update(session_id: session_id, nonce: "", url: url)
-      }.to raise_error(AuthProto::DPoP::NonceManager::NonceError)
+      expect { nonce_manager.update(session_id: session_id, nonce: "", url: url) }.to raise_error(ArgumentError)
     end
 
     it "should raise an error if url is invalid" do
       expect {
         nonce_manager.update(session_id: session_id, nonce: nonce, url: invalid_url)
-      }.to raise_error(AuthProto::DPoP::NonceManager::NonceError)
+      }.to raise_error(ArgumentError)
     end
   end
 
@@ -174,9 +169,7 @@ describe AuthProto::DPoP::NonceManager do
     end
 
     it "should raise an error if url is invalid" do
-      expect {
-        nonce_manager.get(url: "", session_id: session_id)
-      }.to raise_error(AuthProto::DPoP::NonceManager::NonceError)
+      expect { nonce_manager.get(url: "", session_id: session_id) }.to raise_error(ArgumentError)
     end
   end
 
@@ -221,15 +214,13 @@ describe AuthProto::DPoP::NonceManager do
 
     [nil, '', 123, false].each do |invalid_id|
       it "should reject an invalid session ID #{invalid_id.inspect} for all operations" do
-        expect {
-          nonce_manager.get(url: url, session_id: invalid_id)
-        }.to raise_error(described_class::NonceError, /session_id/)
-        expect {
-          nonce_manager.update(nonce: nonce, url: url, session_id: invalid_id)
-        }.to raise_error(described_class::NonceError, /session_id/)
-        expect {
-          nonce_manager.clear(url: url, session_id: invalid_id)
-        }.to raise_error(described_class::NonceError, /session_id/)
+        expect { nonce_manager.get(url: url, session_id: invalid_id) }.to raise_error(ArgumentError, /session_id/)
+
+        expect { nonce_manager.update(nonce: nonce, url: url, session_id: invalid_id) }.to raise_error(
+          ArgumentError, /session_id/
+        )
+
+        expect { nonce_manager.clear(url: url, session_id: invalid_id) }.to raise_error(ArgumentError, /session_id/)
       end
     end
   end
