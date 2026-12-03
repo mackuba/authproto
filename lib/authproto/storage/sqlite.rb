@@ -59,6 +59,36 @@ module AuthProto
         raise SQLiteError, "Failed to initialize database: #{e.message}"
       end
 
+      # Retrieves an unexpired value from SQLite storage.
+      #
+      # @param key [String] nonempty key beginning with `atproto:`
+      # @return [String, nil] stored value, or `nil` if missing/expired
+      # @raise [StorageError] if the key is invalid
+      # @raise [SQLiteError] if the backend operation fails
+      #
+      def get(key)
+        validate_key(key)
+
+        now = current_time
+        row = database.get_first_row(
+          <<~SQL,
+            SELECT value
+            FROM atproto_storage
+            WHERE key = ? AND (expires_at IS NULL OR expires_at > ?)
+          SQL
+          [key, now]
+        )
+
+        if row
+          row.first&.to_s
+        else
+          delete_expired_value(key, now)
+          nil
+        end
+      rescue SQLite3::Exception => e
+        raise SQLiteError, "Failed to get value: #{e.message}"
+      end
+
       # Stores a value in SQLite storage.
       #
       # @param key [String] nonempty key beginning with `atproto:`
@@ -93,36 +123,6 @@ module AuthProto
         nil
       rescue SQLite3::Exception => e
         raise SQLiteError, "Failed to set value: #{e.message}"
-      end
-
-      # Retrieves an unexpired value from SQLite storage.
-      #
-      # @param key [String] nonempty key beginning with `atproto:`
-      # @return [String, nil] stored value, or `nil` if missing/expired
-      # @raise [StorageError] if the key is invalid
-      # @raise [SQLiteError] if the backend operation fails
-      #
-      def get(key)
-        validate_key(key)
-
-        now = current_time
-        row = database.get_first_row(
-          <<~SQL,
-            SELECT value
-            FROM atproto_storage
-            WHERE key = ? AND (expires_at IS NULL OR expires_at > ?)
-          SQL
-          [key, now]
-        )
-
-        if row
-          row.first&.to_s
-        else
-          delete_expired_value(key, now)
-          nil
-        end
-      rescue SQLite3::Exception => e
-        raise SQLiteError, "Failed to get value: #{e.message}"
       end
 
       # Deletes a key from SQLite storage.

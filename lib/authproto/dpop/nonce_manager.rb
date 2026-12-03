@@ -33,25 +33,6 @@ module AuthProto
         @ttl = ttl || AuthProto.configuration.dpop_nonce_lifetime
       end
 
-      # Stores a nonce assigned to the given session and origin server of the specified URL,
-      # replacing any previous value.
-      #
-      # @param nonce [String] server-provided nonce string
-      # @param session_id [String] OAuth session identifier
-      # @param url [String, URI::HTTPS] HTTPS URL for which the nonce was issued
-      #
-      # @raise [ArgumentError] if any of the inputs are invalid
-      # @raise [Storage::StorageError] if saving the nonce fails
-      #
-      def update(nonce:, url:, session_id:)
-        validate_session_id(session_id)
-        validate_inputs(nonce, url)
-        origin = normalize_url(url)
-
-        key = Storage::KeyBuilder.nonce_key(session_id, origin)
-        AuthProto.storage.set(key, nonce, ttl: @ttl)
-      end
-
       # Looks up the most recent stored nonce for a given session and origin matching one in the requested URL.
       #
       # @param session_id [String] OAuth session identifier
@@ -69,6 +50,25 @@ module AuthProto
 
         nonce = AuthProto.storage.get(key)
         nonce if valid_nonce?(nonce)
+      end
+
+      # Stores a nonce assigned to the given session and origin server of the specified URL,
+      # replacing any previous value.
+      #
+      # @param nonce [String] server-provided nonce string
+      # @param session_id [String] OAuth session identifier
+      # @param url [String, URI::HTTPS] HTTPS URL for which the nonce was issued
+      #
+      # @raise [ArgumentError] if any of the inputs are invalid
+      # @raise [Storage::StorageError] if saving the nonce fails
+      #
+      def update(nonce:, url:, session_id:)
+        validate_session_id(session_id)
+        validate_inputs(nonce, url)
+        origin = normalize_url(url)
+
+        key = Storage::KeyBuilder.nonce_key(session_id, origin)
+        AuthProto.storage.set(key, nonce, ttl: @ttl)
       end
 
       # Clears the nonce stored for the given session and URL origin.

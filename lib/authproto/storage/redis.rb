@@ -33,6 +33,21 @@ module AuthProto
         @redis_client = redis_client || ::Redis.new
       end
 
+      # Retrieves an unexpired value from Redis storage.
+      #
+      # @param key [String] nonempty key beginning with `atproto:`
+      # @return [String, nil] stored value, or `nil` if missing/expired
+      # @raise [StorageError] if the key is invalid
+      # @raise [RedisError] if the backend operation fails
+      #
+      def get(key)
+        validate_key(key)
+
+        @redis_client.get(key)
+      rescue ::Redis::BaseError => e
+        raise RedisError, "Failed to get value: #{e.message}"
+      end
+
       # Stores a value in Redis storage.
       #
       # @param key [String] nonempty key beginning with `atproto:`
@@ -57,21 +72,6 @@ module AuthProto
         nil
       rescue ::Redis::BaseError => e
         raise RedisError, "Failed to set value: #{e.message}"
-      end
-
-      # Retrieves an unexpired value from Redis storage.
-      #
-      # @param key [String] nonempty key beginning with `atproto:`
-      # @return [String, nil] stored value, or `nil` if missing/expired
-      # @raise [StorageError] if the key is invalid
-      # @raise [RedisError] if the backend operation fails
-      #
-      def get(key)
-        validate_key(key)
-
-        @redis_client.get(key)
-      rescue ::Redis::BaseError => e
-        raise RedisError, "Failed to get value: #{e.message}"
       end
 
       # Deletes a key from Redis storage.

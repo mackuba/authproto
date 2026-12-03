@@ -28,6 +28,22 @@ module AuthProto
         start_cleanup_thread
       end
 
+      # Retrieves an unexpired value from Memory storage.
+      #
+      # @param key [String] nonempty key beginning with `atproto:`
+      # @return [String, nil] copy of the stored value, or `nil` if missing/expired
+      # @raise [StorageError] if the key is invalid
+      #
+      def get(key)
+        validate_key(key)
+
+        @monitor.synchronize do
+          return nil if expired?(key)
+
+          @data[key]&.dup
+        end
+      end
+
       # Stores a value in Memory storage.
       #
       # @param key [String] nonempty key beginning with `atproto:`
@@ -57,22 +73,6 @@ module AuthProto
         end
 
         nil
-      end
-
-      # Retrieves an unexpired value from Memory storage.
-      #
-      # @param key [String] nonempty key beginning with `atproto:`
-      # @return [String, nil] copy of the stored value, or `nil` if missing/expired
-      # @raise [StorageError] if the key is invalid
-      #
-      def get(key)
-        validate_key(key)
-
-        @monitor.synchronize do
-          return nil if expired?(key)
-
-          @data[key]&.dup
-        end
       end
 
       # Deletes a key from Memory storage.

@@ -36,6 +36,19 @@ module AuthProto
       attr_reader :key
 
 
+      # Creates a {KeySet} from a stored EC P-256 JWK and validates it.
+      #
+      # @param jwk [Hash{String => Object}, JOSE::Map] JWK including both the public and private key
+      # @return [KeySet] {KeySet} object wrapping the imported keypair
+      # @raise [KeyError] if the import or key validation fails
+      #
+      def self.from_jwk(jwk)
+        key = JOSE::JWK.from_map(jwk)
+        new(key)
+      rescue StandardError => e
+        raise KeyError, "Failed to import key pair: #{e.message}"
+      end
+
       # Creates a new KeySet instance with a new or existing key pair.
       #
       # @param key [JOSE::JWK] an existing keypair to use; call `KeySet.new` with no arguments to generate a new one
@@ -55,6 +68,17 @@ module AuthProto
         @key.to_public_map.to_h
       rescue StandardError => e
         raise KeyError, "Failed to export public key: #{e.message}"
+      end
+
+      # Exports this keypair, including both the public and private key.
+      #
+      # @return [Hash{String => Object}] JWK object including the private key data in the `d` field
+      # @raise [KeyError] if the key export fails
+      #
+      def private_jwk
+        @key.to_map.to_h
+      rescue StandardError => e
+        raise KeyError, "Failed to export key pair: #{e.message}"
       end
 
       # Signs a provided JWT payload and header with the stored key pair.
@@ -84,30 +108,6 @@ module AuthProto
         jws_map.compact
       rescue StandardError => e
         raise KeyError, "Failed to sign segments: #{e.message}"
-      end
-
-      # Exports this keypair, including both the public and private key.
-      #
-      # @return [Hash{String => Object}] JWK object including the private key data in the `d` field
-      # @raise [KeyError] if the key export fails
-      #
-      def private_jwk
-        @key.to_map.to_h
-      rescue StandardError => e
-        raise KeyError, "Failed to export key pair: #{e.message}"
-      end
-
-      # Creates a {KeySet} from a stored EC P-256 JWK and validates it.
-      #
-      # @param jwk [Hash{String => Object}, JOSE::Map] JWK including both the public and private key
-      # @return [KeySet] {KeySet} object wrapping the imported keypair
-      # @raise [KeyError] if the import or key validation fails
-      #
-      def self.from_jwk(jwk)
-        key = JOSE::JWK.from_map(jwk)
-        new(key)
-      rescue StandardError => e
-        raise KeyError, "Failed to import key pair: #{e.message}"
       end
 
 

@@ -26,6 +26,17 @@ module AuthProto
 
     class Interface
 
+      # Reads an unexpired value.
+      #
+      # @param key [String] nonempty key beginning with `atproto:`
+      # @return [String, nil] stored value, or `nil` if missing/expired
+      # @raise [StorageError] if validation or storage fails
+      # @raise [NotImplementedError] unless overridden by a storage adapter
+      #
+      def get(key)
+        raise NotImplementedError
+      end
+
       # Stores a string, optionally with an expiry, or deletes the key when given nil.
       # Implementations must validate keys, values and TTLs. Strings are stored by value.
       #
@@ -37,17 +48,6 @@ module AuthProto
       # @raise [NotImplementedError] unless overridden by a storage adapter
       #
       def set(key, value, ttl: nil)
-        raise NotImplementedError
-      end
-
-      # Reads an unexpired value.
-      #
-      # @param key [String] nonempty key beginning with `atproto:`
-      # @return [String, nil] stored value, or `nil` if missing/expired
-      # @raise [StorageError] if validation or storage fails
-      # @raise [NotImplementedError] unless overridden by a storage adapter
-      #
-      def get(key)
         raise NotImplementedError
       end
 
